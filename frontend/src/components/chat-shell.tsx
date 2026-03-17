@@ -2,8 +2,8 @@ import { useState } from "react";
 
 import { ChatInput } from "@/components/chat-input";
 import { MessageList } from "@/components/message-list";
-import { sendChatMessage } from "@/lib/api";
-import type { ChatMessage } from "@/lib/types";
+import { createNavigationLink, sendChatMessage } from "@/lib/api";
+import type { CandidatePlan, ChatMessage } from "@/lib/types";
 
 export function ChatShell() {
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -15,6 +15,19 @@ export function ChatShell() {
     },
   ]);
   const [isPending, setIsPending] = useState(false);
+  const [sessionId, setSessionId] = useState("s1");
+
+  async function appendAssistantError(prefix: string, error: unknown) {
+    const message = error instanceof Error ? error.message : "请求失败";
+    setMessages((current) => [
+      ...current,
+      {
+        id: `assistant-${current.length + 1}`,
+        role: "assistant",
+        content: `${prefix}：${message}`,
+      },
+    ]);
+  }
 
   async function handleSubmit(value: string) {
     setMessages((current) => [
@@ -28,26 +41,45 @@ export function ChatShell() {
 
     setIsPending(true);
     try {
-      const response = await sendChatMessage(value);
+      const response = await sendChatMessage(value, sessionId);
+      setSessionId(response.session_id);
       setMessages((current) => [
         ...current,
         {
           id: `assistant-${current.length + 1}`,
           role: "assistant",
           content: response.message,
+          options: response.kind === "question" ? response.options ?? [] : undefined,
           plans: response.kind === "plans" ? response.plans ?? [] : undefined,
         },
       ]);
     } catch (error) {
-      const message = error instanceof Error ? error.message : "请求失败";
+      await appendAssistantError("出了点问题", error);
+    } finally {
+      setIsPending(false);
+    }
+  }
+
+  async function handleNavigate(plan: CandidatePlan) {
+    setIsPending(true);
+    try {
+      const result = await createNavigationLink({
+        sessionId,
+        planId: plan.id,
+        destination: plan.area_or_route ?? plan.title,
+      });
+      setSessionId(result.session_id);
       setMessages((current) => [
         ...current,
         {
           id: `assistant-${current.length + 1}`,
           role: "assistant",
-          content: `出了点问题：${message}`,
+          content: "已经按你确认的方案生成导航，你可以直接打开链接出发。",
+          navigation: result,
         },
       ]);
+    } catch (error) {
+      await appendAssistantError("生成导航失败", error);
     } finally {
       setIsPending(false);
     }
@@ -72,7 +104,12 @@ export function ChatShell() {
 
         <section className="rounded-[2rem] border border-slate-200 bg-slate-100/70 p-4 shadow-sm sm:p-6">
           <div className="flex flex-col gap-6">
-            <MessageList messages={messages} />
+            <MessageList
+              messages={messages}
+              onOptionSelect={handleSubmit}
+              onNavigate={handleNavigate}
+              isPending={isPending}
+            />
             <ChatInput onSubmit={handleSubmit} disabled={isPending} />
           </div>
         </section>

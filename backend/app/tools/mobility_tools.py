@@ -1,12 +1,9 @@
 from agents import function_tool
 
+from app.providers.mobility import MockMobilityProvider
+
 
 @function_tool
 def get_mobility_estimate(origin: str, destination: str, mobility: str) -> dict[str, object]:
-    return {
-        "origin": origin,
-        "destination": destination,
-        "mobility": mobility,
-        "travel_minutes": 35,
-        "transfer_count": 1,
-    }
+    """估算某种出行方式下从起点到终点的通勤时间。"""
+    return MockMobilityProvider().get_route(origin, destination, mobility)

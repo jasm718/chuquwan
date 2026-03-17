@@ -18,6 +18,21 @@
 cp .env.example .env
 ```
 
+如果你使用的是兼容 OpenAI 协议的第三方模型服务，还需要按需填写：
+
+```bash
+OPENAI_API_KEY=你的第三方平台密钥
+OPENAI_BASE_URL=https://你的第三方兼容地址/v1
+OPENAI_MODEL=对应模型名
+OPENAI_API_MODE=responses
+```
+
+说明：
+
+- 如果第三方支持 `Responses API`，优先用 `OPENAI_API_MODE=responses`
+- 如果第三方只兼容 `Chat Completions API`，改成 `OPENAI_API_MODE=chat_completions`
+- 并不是所有“OpenAI 兼容”服务都完整支持函数调用、结构化输出和 Responses API，这会直接影响 Agent 可用性
+
 ### 2. 启动 PostgreSQL
 
 当前默认使用 Docker：
